@@ -1,0 +1,18 @@
+{
+  "name": "code-survivor-online",
+  "version": "1.0.0",
+  "description": "GitHub Pages game with Supabase account saves",
+  "scripts": {
+    "test": "node --test tests/account.test.cjs",
+    "test:browser": "node tests/browser.mjs",
+    "serve": "python3 -m http.server 8765"
+  },
+  "keywords": [],
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

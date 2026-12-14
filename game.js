@@ -67,7 +67,7 @@ function spawn(){const used=new Set(S.mobs.map(m=>m.n)),free='abcdefghijklmnopqr
 function dash(){const P=S.P;if(P.dash>0||P.st<25||P.stun>0)return;const ix=(keys.d?1:0)-(keys.a?1:0),iy=(keys.w?1:0)-(keys.s?1:0);let dx=-ix*Math.cos(yaw)+iy*Math.sin(yaw),dy=ix*Math.sin(yaw)+iy*Math.cos(yaw);if(!dx&&!dy){dx=Math.sin(yaw);dy=Math.cos(yaw)}const l=Math.hypot(dx,dy);P.ddx=dx/l;P.ddy=dy/l;P.dash=.18;P.st-=25;P.stc=.8}
 function fire(v){const P=S.P,dm=typeof v.v=='number'&&v.v>0?Math.max(1,Math.round(v.v*(v.m||1)*atkMul()*(S.buffs.atk>0?S.buffs.atkMul:1))):0;S.pr++;flashCrosshair();
  S.bul.push({x:P.x,y:P.y,vx:Math.sin(yaw+(v.off||0))*190,vy:Math.cos(yaw+(v.off||0))*190,d:dm,o:'p',l:dm||"'"+v.v+"'"})}
-function efire(v){const b=S.boss,P=S.P;if(!b)return;const a=Math.atan2(P.y-b.y,P.x-b.x)+(R()-.5)*.3;
+function efire(v){const b=S.boss,P=S.P;if(!b||nearShop())return;const a=Math.atan2(P.y-b.y,P.x-b.x)+(R()-.5)*.3;
  S.bul.push({x:b.x,y:b.y,vx:Math.cos(a)*75,vy:Math.sin(a)*75,d:v,o:'e',l:v})}
 function bossEdgePoint(r){
  const xs=r.p.map(q=>q[0]),ys=r.p.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
@@ -113,20 +113,23 @@ function startBoss(n,r=curReg()){
  S.bosses[r.id]=S.boss;S.phase=mid?'mid':'boss';
  log(mid?'중간보스 tup 출현!':`${r.nm} 보스 ${disp} 출현!`,'e')
 }
-function update(dt){if(S.over||S.edit||S.menu||S.hold)return;const P=S.P;S.t+=dt;
+function update(dt){if(S.over||S.edit||S.hold)return;const P=S.P;S.t+=dt;
  for(const k in S.cool)S.cool[k]-=dt;S.buffs.atk=Math.max(0,S.buffs.atk-dt);if(S.buffs.atk<=0)S.buffs.atkMul=1;P.hit-=dt;P.cd-=dt;if(inP(SPW.p,P.x,P.y))P.hp=Math.min(maxHp(),P.hp+3*dt);
  P.dash=Math.max(0,(P.dash||0)-dt);P.stc-=dt;if(P.dash>0){const nx=P.x+P.ddx*520*dt,ny=P.y+P.ddy*520*dt;if(ok(nx,ny)){P.x=nx;P.y=ny}else if(ok(nx,P.y))P.x=nx;else if(ok(P.x,ny))P.y=ny}else if(P.stc<=0)P.st=Math.min(100,P.st+22*dt);
  {const cr=curReg();if(cr&&cr!==S.reg){if(S.boss)S.bosses[S.boss.regId]=S.boss;if(S.reg)S.regionMobs[S.reg.id]=S.mobs;S.reg=cr;S.kills=S.regionKills[cr.id]||0;S.mobs=S.regionMobs[cr.id]||[];S.boss=S.bosses[cr.id]||null;banner(cr)}}
- if(keys.arrowleft)yaw+=2*dt;if(keys.arrowright)yaw-=2*dt;if(keys.arrowup)pitch=Math.min(1.2,pitch+dt);if(keys.arrowdown)pitch=Math.max(.4,pitch-dt);
- if(P.stun>0)P.stun-=dt;else{const ix=(keys.d?1:0)-(keys.a?1:0),iy=(keys.w?1:0)-(keys.s?1:0),dx=-ix*Math.cos(yaw)+iy*Math.sin(yaw),dy=ix*Math.sin(yaw)+iy*Math.cos(yaw);
-  if(dx||dy){const l=Math.hypot(dx,dy),nx=P.x+dx/l*150*spdMul()*dt,ny=P.y+dy/l*150*spdMul()*dt;if(ok(nx,ny)){P.x=nx;P.y=ny}else if(ok(nx,P.y))P.x=nx;else if(ok(P.x,ny))P.y=ny}}
+ if(!S.menu){
+  if(keys.arrowleft)yaw+=2*dt;if(keys.arrowright)yaw-=2*dt;if(keys.arrowup)pitch=Math.min(1.2,pitch+dt);if(keys.arrowdown)pitch=Math.max(.4,pitch-dt);
+  if(P.stun>0)P.stun-=dt;else{const ix=(keys.d?1:0)-(keys.a?1:0),iy=(keys.w?1:0)-(keys.s?1:0),dx=-ix*Math.cos(yaw)+iy*Math.sin(yaw),dy=ix*Math.sin(yaw)+iy*Math.cos(yaw);
+   if(dx||dy){const l=Math.hypot(dx,dy),nx=P.x+dx/l*150*spdMul()*dt,ny=P.y+dy/l*150*spdMul()*dt;if(ok(nx,ny)){P.x=nx;P.y=ny}else if(ok(nx,P.y))P.x=nx;else if(ok(P.x,ny))P.y=ny}}
+ }
  S.sp-=dt;const lim=S.phase=='mob'?5:3;if(S.sp<=0&&S.mobs.length<lim){spawn();S.sp=1.5}
  S.q.forEach(i=>i.t-=dt);S.q.filter(i=>i.t<=0).forEach(i=>i.f());S.q=S.q.filter(i=>i.t>0);
- for(const m of S.mobs){if(d(m,P)>900)continue;const ag=inRegM(m.reg,P.x,P.y)&&d(m,P)<500;let tx=P.x,ty=P.y,sp=18;
+ const shopSafe=nearShop();
+ for(const m of S.mobs){if(d(m,P)>900)continue;const ag=!shopSafe&&inRegM(m.reg,P.x,P.y)&&d(m,P)<500;let tx=P.x,ty=P.y,sp=18;
   if(!ag){m.w=(m.w||0)-dt;if(m.w<=0||m.tx==null){m.tx=m.hx+(R()-.5)*120;m.ty=m.hy+(R()-.5)*120;m.w=2+R()*2}tx=m.tx;ty=m.ty;sp=10}
   const a=Math.atan2(ty-m.y,tx-m.x),nx=m.x+Math.cos(a)*sp*dt,ny=m.y+Math.sin(a)*sp*dt;
   if(inRegM(m.reg,nx,ny)){m.x=nx;m.y=ny}else if(inRegM(m.reg,nx,m.y))m.x=nx;else if(inRegM(m.reg,m.x,ny))m.y=ny;
-  if(d(m,P)<12&&!(P.dash>0)&&P.cd<=0){P.hp-=m.v;P.cd=.6;P.hit=.2}}
+  if(!shopSafe&&d(m,P)<12&&!(P.dash>0)&&P.cd<=0){P.hp-=m.v;P.cd=.6;P.hit=.2}}
  const B=S.boss;
  if(B){
   // 보스 위치를 직접 덮어쓰지 않고, 목표 위치를 충돌 검사 후 적용한다.
@@ -136,7 +139,7 @@ function update(dt){if(S.over||S.edit||S.menu||S.hold)return;const P=S.P;S.t+=dt
   else if(bossOk(B.reg,tx,B.y)){B.x=tx}
   else if(bossOk(B.reg,B.x,ty)){B.y=ty}
   B.fl=(B.fl||0)-dt;B.cd-=dt;
-  if(B.cd<=0&&d(B,P)<450&&inRegM(B.reg,P.x,P.y)){
+  if(!shopSafe&&B.cd<=0&&d(B,P)<450&&inRegM(B.reg,P.x,P.y)){
    const vr=MOB_VAL[B.regId]||[1,8];
    const rv=()=>vr[0]+Math.floor(R()*(vr[1]-vr[0]+1));
    if(B.n=='tup'){B.cd=2;[rv(),rv()].forEach((v,i)=>S.q.push({t:i*.3,f:()=>efire(v)}))}
@@ -144,7 +147,7 @@ function update(dt){if(S.over||S.edit||S.menu||S.hold)return;const P=S.P;S.t+=dt
     const txtMap={lst:'lst = ['+a.join(', ')+']',tup_pair:'t = ('+a.slice(0,2).join(', ')+')',dict_core:"d = {'k': "+a[0]+"}",set_chaos:'s = {'+a.join(', ')+'}',func_def:'def f('+a.map((_,i)=>'a'+i).join(',')+'):',class_king:'class B: x='+a[0]};
     B.txt=txtMap[B.n]||('lst = ['+a.join(', ')+']');
     a.forEach((v,i)=>S.q.push({t:i*.3,f:()=>efire(v)}))}}
-  if(d(B,P)<(B.n=='tup'?34:40+4*(B.regId||1))&&P.cd<=0){P.hp-=(BOSS_DMG[B.regId]||10);P.cd=.6;P.hit=.2}}
+  if(!shopSafe&&d(B,P)<(B.n=='tup'?34:40+4*(B.regId||1))&&P.cd<=0){P.hp-=(BOSS_DMG[B.regId]||10);P.cd=.6;P.hit=.2}}
  for(const b of S.bul){b.x+=b.vx*dt;b.y+=b.vy*dt}
  for(const b of S.bul){if(b.dead)continue;
   if(b.o=='p'){
@@ -154,7 +157,7 @@ function update(dt){if(S.over||S.edit||S.menu||S.hold)return;const P=S.P;S.t+=dt
      dropMats(m.reg.id);
      if(S.phase=='mob'&&m.reg===S.reg){S.kills++;S.regionKills[m.reg.id]=(S.regionKills[m.reg.id]||0)+1;}S.fx.push({k:'x',x:m.x,y:m.y,t:.3})}}break}
    if(!b.dead&&B&&d(b,B)<(B.n=='tup'?34:40+4*(B.regId||1))){b.dead=1;B.fl=.1;B.hp-=b.d;S.fx.push({k:'x',x:b.x,y:b.y,t:.15})}
-  }else if(d(b,P)<7&&!(P.dash>0)){b.dead=1;P.hp-=b.d;P.hit=.2}
+  }else if(!nearShop()&&d(b,P)<7&&!(P.dash>0)){b.dead=1;P.hp-=b.d;P.hit=.2}
   if(d(b,P)>700||!inside(b.x,b.y)||wallR1(b.x,b.y)||OBS.some(o=>o.h>2&&d(b,o)<o.r*U))b.dead=1}
  S.bul=S.bul.filter(b=>!b.dead);S.mobs=S.mobs.filter(m=>!m.dead);S.fx.forEach(f=>f.t-=dt);S.fx=S.fx.filter(f=>f.t>0);
  const activeReg=curReg();
@@ -170,6 +173,8 @@ function update(dt){if(S.over||S.edit||S.menu||S.hold)return;const P=S.P;S.t+=dt
 
 /* ---------- 건물 (상점/훈련/보상) ---------- */
 const nearB=()=>BLD.filter(b=>Math.hypot(b.x-S.P.x,b.y-S.P.y)<85).sort((a,b)=>Math.hypot(a.x-S.P.x,a.y-S.P.y)-Math.hypot(b.x-S.P.x,b.y-S.P.y))[0];
+// 상점 주변은 메뉴를 열어도 월드 시간이 흐르며, 몬스터가 공격하지 않는 안전 구역이다.
+const nearShop=()=>BLD.some(b=>b.id==='shop'&&Math.hypot(b.x-S.P.x,b.y-S.P.y)<180);
 function items(id){if(id=='shop'){
  const b=BLD.find(x=>x.id==='shop'&&x.regId===S.menuReg),tier=b?.tier||1,priceAdd=(tier-1)*5;
  return [

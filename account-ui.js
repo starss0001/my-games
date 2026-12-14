@@ -11,10 +11,19 @@ function accountCard(body){
 }
 function accountMessage(message){const element=$('authMessage');if(element)element.textContent=message||'';}
 function accountLoading(message){accountCard('<h1>CODE SURVIVOR</h1><p role="status">'+escapeHTML(message)+'</p>');}
+function startGuest(nickname){
+  const name=String(nickname||'').trim().replace(/[\u0000-\u001f]/g,'').slice(0,12);
+  if(!name)return accountMessage('닉네임을 입력해주세요.');
+  reset();S.hold=0;NAME=name;friendData={friends:[],blocked:[]};mouseSensitivity=.004;gameSettings={sound:true,screenShake:true};
+  $('accountName').textContent='게스트 · '+NAME;$('cloudStatus').textContent='게스트 플레이 · 저장 안 됨';$('cloudStatus').className='';
+  $('saveNow').disabled=true;$('logoutNow').disabled=false;$('mn').style.display='none';$('ov').style.display='none';
+  NET_PEERS={};LP.h='';
+}
+function guestForm(){return `<form id="guestForm" class="guest-form"><label>게스트 닉네임<input id="guestNickname" type="text" maxlength="12" required autocomplete="nickname" placeholder="1~12자"></label><button class="primary" type="submit">게스트로 플레이</button><p class="auth-help">게스트 진행은 저장되지 않습니다. 닉네임만 게임 안에 표시됩니다.</p></form>`}
 function accountGate(message='',mode='login'){
   if(mode==='setup'){
-    accountCard('<h1>CODE SURVIVOR</h1><p>계정 서버 연결 설정이 필요합니다.</p><div class="auth-message" id="authMessage"></div><p>이 버전에는 게스트 플레이가 없습니다. 운영자가 config.js 설정과 DB 설치를 마친 후 이용할 수 있어요.</p><button id="retrySetup">연결 다시 확인</button>');
-    accountMessage(message);$('retrySetup').onclick=()=>location.reload();return;
+    accountCard('<h1>CODE SURVIVOR</h1><p>계정 서버 연결 설정이 필요합니다.</p><div class="auth-message" id="authMessage"></div><p>계정 플레이는 서버 설정 후 사용할 수 있습니다.</p>'+guestForm()+'<button id="retrySetup">계정 서버 다시 확인</button>');
+    accountMessage(message);$('guestForm').onsubmit=e=>{e.preventDefault();startGuest($('guestNickname').value)};$('retrySetup').onclick=()=>location.reload();return;
   }
   const signup=mode==='signup';
   accountCard(`<h1>CODE SURVIVOR</h1><p>&gt;_ 내 계정으로 이어서 플레이</p>
@@ -26,10 +35,11 @@ function accountGate(message='',mode='login'){
       <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
       <button class="primary" id="authSubmit" type="submit">${signup?'계정 만들기':'로그인하고 플레이'}</button>
     </form>
-    ${signup?'':'<button id="forgotPassword" class="subtle" type="button">비밀번호 재설정 메일 받기</button>'}
+    ${signup?'':'<button id="forgotPassword" class="subtle" type="button">비밀번호 재설정 메일 받기</button>'+guestForm()}
     <p class="auth-help">로그인 상태가 유지되면 다음 접속 때 자동으로 시작합니다. 공용 기기에서는 로그아웃해주세요. 계정과 저장 데이터는 이 게임 운영자의 Supabase 프로젝트에서 처리됩니다.</p>`);
   accountMessage(message);
   $('tabLogin').onclick=()=>accountGate('','login');$('tabSignup').onclick=()=>accountGate('','signup');
+  const guest=$('guestForm');if(guest)guest.onsubmit=event=>{event.preventDefault();startGuest($('guestNickname').value)};
   $('authForm').onsubmit=async event=>{
     event.preventDefault();
     const form=event.currentTarget,button=$('authSubmit'),email=$('accountEmail').value,password=$('accountPassword').value,nickname=$('accountNickname')?.value||'';
@@ -105,7 +115,7 @@ ACCOUNT=createCloudAccount(window.CODE_SURVIVOR_CONFIG,window.supabase,{
   }
 });
 $('saveNow').onclick=async()=>{const button=$('saveNow');button.disabled=true;await ACCOUNT.save();button.disabled=!ACCOUNT.ready;};
-$('logoutNow').onclick=()=>ACCOUNT.logout();
+$('logoutNow').onclick=()=>{if(!ACCOUNT.ready){reset();S.hold=1;NAME='플레이어';$('accountName').textContent='계정 연결';$('logoutNow').disabled=true;accountGate('게스트 플레이를 종료했습니다.');}else ACCOUNT.logout();};
 const autosaveSeconds=Math.max(10,Math.min(120,Number(window.CODE_SURVIVOR_CONFIG?.autosaveSeconds)||15));
 setInterval(()=>{if(ACCOUNT.ready)ACCOUNT.save();},autosaveSeconds*1000);
 document.addEventListener('visibilitychange',()=>{

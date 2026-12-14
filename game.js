@@ -527,3 +527,4 @@ function connectOnline(){
 function netTick(){if(!NET||NET.readyState!==1||!S)return;const reg=S.reg?.id||0;NET.send(JSON.stringify({type:'position',x:S.P.x,y:S.P.y,reg,name:NAME}));if(NET_HOST&&Date.now()-NET_LAST>500){NET_LAST=Date.now();NET.send(JSON.stringify({type:'world',state:{regionMobs:S.regionMobs,bosses:S.bosses}}))}}
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);hud();render();requestAnimationFrame(loop)}
 reset();S.hold=1;requestAnimationFrame(loop);
+

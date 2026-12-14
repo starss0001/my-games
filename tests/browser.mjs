@@ -8,11 +8,19 @@ const errors=[];
 const page=await browser.newPage({viewport:{width:1280,height:900}});
 page.on('pageerror',error=>errors.push(error.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-await page.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',body:"window.CODE_SURVIVOR_CONFIG={supabaseUrl:'',supabasePublishableKey:'',autosaveSeconds:15};"}));
+let configured=false;
+await page.route(/\/config\.js(?:\?.*)?$/,route=>route.fulfill({contentType:'text/javascript',body:configured?"window.CODE_SURVIVOR_CONFIG={supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'sb_publishable_test',autosaveSeconds:15};":"window.CODE_SURVIVOR_CONFIG={supabaseUrl:'',supabasePublishableKey:'',autosaveSeconds:15};"}));
 await page.goto(base);await page.getByText('계정 서버 연결 설정이 필요합니다.').waitFor();
-assert.equal(await page.getByRole('button',{name:'게스트로 플레이'}).count(),0);
+assert.equal(await page.getByRole('button',{name:'게스트로 플레이'}).count(),1);
 assert.equal(await page.evaluate(()=>S.hold),1);
 await page.screenshot({path:'tests/setup-desktop.png'});
+await page.getByLabel('게스트 닉네임',{exact:true}).fill('게스트테스터');
+await page.getByRole('button',{name:'게스트로 플레이'}).click();
+await page.waitForFunction(()=>S.hold===0&&NAME==='게스트테스터');
+assert.equal(await page.evaluate(()=>ACCOUNT.ready),false);
+assert.equal(await page.getByRole('button',{name:'지금 저장',exact:true}).isDisabled(),true);
+await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+await page.getByRole('button',{name:'게스트로 플레이'}).waitFor();
 const mock=`
 window.supabase={createClient:()=>{
  const read=k=>JSON.parse(sessionStorage.getItem(k)||'null');
@@ -38,6 +46,7 @@ window.supabase={createClient:()=>{
 `;
 await page.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',body:"window.CODE_SURVIVOR_CONFIG={supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'sb_publishable_test',autosaveSeconds:15};"}));
 await page.route('**/vendor/supabase-2.49.1.min.js',route=>route.fulfill({contentType:'text/javascript',body:mock}));
+configured=true;
 await page.reload();await page.getByRole('button',{name:'로그인하고 플레이'}).waitFor();
 await page.getByRole('button',{name:'회원가입',exact:true}).click();
 await page.getByLabel('닉네임',{exact:true}).fill('테스터');await page.getByLabel('이메일',{exact:true}).fill('a@example.com');
